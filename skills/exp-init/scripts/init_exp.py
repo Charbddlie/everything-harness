@@ -1,5 +1,6 @@
 """初始化实验目录：python init_exp.py <目录> [--multi-round]"""
 import argparse
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -9,9 +10,10 @@ AGENTS_START, AGENTS_END = "<!-- exp-init:start -->", "<!-- exp-init:end -->"
 
 AGENTS = """# 实验目录
 
-- `run.py`：实验入口，`python run.py <配置名>` 读取 `settings/<配置名>.*`（也可传路径）。运行前要求 git 工作区干净（含未跟踪文件），否则报错退出。
-- `configs/`：配置模板，git 只跟踪 `*.template`。新实验从模板复制到 `settings/` 再修改。
-- `settings/`：实验的动态配置，git 只跟踪 `*.template`（常用实验配置的模板），实际运行的配置不跟踪。
+- `run.py`：实验入口，必须传入配置：`python run.py <配置名>` 读取 `settings/<配置名>.*`（也可传路径），如 `python run.py default`。运行前要求 git 工作区干净（含未跟踪文件），否则报错退出。
+- 配置默认使用 YAML 格式。
+- `configs/`：配置模板，git 只跟踪 `*.template`，如 `default.yaml.template`。新实验从模板复制到 `settings/` 再修改。
+- `settings/`：实验的动态配置，git 只跟踪 `*.template`（常用实验配置的模板），实际运行的配置不跟踪。初始化时由 `configs/default.yaml.template` 生成 `default.yaml`。
 - `runs/`：实验记录，git 忽略。每次运行创建 `runs/{YYMMDDHHMMSS}_{配置名}/`，存放 `git_hash.txt`（代码版本）、配置副本和实验输出。
 - `temp_agent/`：agent 的临时工作区，git 忽略。临时网页、给用户看的临时素材等都放这里。
 - `temp_user/`：用户的素材文件和稳定但不提交的代码，git 忽略。agent 只读，仅在用户要求时修改其中文件。
@@ -26,6 +28,8 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parent
 
@@ -57,7 +61,7 @@ def make_run_dir(setting):
     return run_dir
 {extra}
 
-def experiment(setting, run_dir):
+def experiment(cfg, run_dir):
 {body}
 
 
@@ -65,7 +69,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("setting", help="settings/ 中的配置名或配置文件路径")
     setting = find_setting(parser.parse_args().setting)
-    experiment(setting, make_run_dir(setting))
+    cfg = yaml.safe_load(setting.read_text()) or {}
+    experiment(cfg, make_run_dir(setting))
 '''
 
 ROUND_DIR = '''
@@ -77,9 +82,11 @@ def round_dir(run_dir, r=None):
     return path
 '''
 
-BODY_SINGLE = "    raise NotImplementedError  # 读取配置并运行实验，输出写入 run_dir"
+BODY_SINGLE = "    raise NotImplementedError  # 按 cfg 运行实验，输出写入 run_dir"
+DEFAULT_YAML = "# 默认实验配置：python run.py default\nseed: 0\n"
+
 BODY_MULTI = """    init_dir = round_dir(run_dir)
-    raise NotImplementedError  # 读取配置、初始化（写入 init_dir），再逐轮运行，第 r 轮输出写入 round_dir(run_dir, r)"""
+    raise NotImplementedError  # 按 cfg 初始化（写入 init_dir），再逐轮运行，第 r 轮输出写入 round_dir(run_dir, r)"""
 
 
 def main():
@@ -90,6 +97,12 @@ def main():
     root = Path(args.dir).resolve()
     for sub in ("configs", "settings", "runs", "temp_user", "temp_agent"):
         (root / sub).mkdir(parents=True, exist_ok=True)
+    template = root / "configs" / "default.yaml.template"
+    if not template.exists():
+        template.write_text(DEFAULT_YAML)
+    default = root / "settings" / "default.yaml"
+    if not default.exists():
+        shutil.copy2(template, default)
     for sub in ("configs", "settings"):
         if not any((root / sub).glob("*.template")):
             (root / sub / ".gitkeep").touch()
