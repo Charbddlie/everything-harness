@@ -12,8 +12,8 @@ AGENTS = """# 实验目录
 
 - `run.py`：实验入口，必须传入配置：`python run.py <配置名>` 读取 `settings/<配置名>.*`（也可传路径），如 `python run.py default`。运行前要求 git 工作区干净（含未跟踪文件），否则报错退出。
 - 配置默认使用 YAML 格式。
-- 实验本身的代码放项目根目录。
-- `assets/`：实验运行时读取或复制使用的文件与代码（如初始规则文件、prompt），git 正常跟踪。它们不是参数配置，不放 `configs/`。
+- `core/`：实验过程中执行的代码，`run.py` 只调用 `core/` 中的代码。
+- `assets/`：实验过程中只读取、不修改的文件（如 prompt、初始规则文件），git 正常跟踪。需要在实验中演化的文件运行时复制到 `runs/` 中再修改。它们不是参数配置，不放 `configs/`。
 - `configs/`：不会变化的配置（各实验共用的固定设置），git 正常跟踪。
 - `settings/`：动态变化的实验配置，每次实验按需修改，`run.py` 只读取这里的配置。git 只跟踪 `*.template`（常用实验配置的模板），实际运行的配置不跟踪。初始化时由 `settings/default.yaml.template` 生成 `default.yaml`。
 - `runs/`：实验记录，git 忽略。每次运行创建 `runs/{YYMMDDHHMMSS}_{配置名}/`，存放 `git_hash.txt`（代码版本）、配置副本和实验输出。
@@ -84,11 +84,11 @@ def round_dir(run_dir, r=None):
     return path
 '''
 
-BODY_SINGLE = "    raise NotImplementedError  # 按 cfg 运行实验，输出写入 run_dir"
+BODY_SINGLE = "    raise NotImplementedError  # 按 cfg 调用 core/ 中的实验代码，输出写入 run_dir"
 DEFAULT_YAML = "# 默认实验配置：python run.py default\nseed: 0\n"
 
 BODY_MULTI = """    init_dir = round_dir(run_dir)
-    raise NotImplementedError  # 按 cfg 初始化（写入 init_dir），再逐轮运行，第 r 轮输出写入 round_dir(run_dir, r)"""
+    raise NotImplementedError  # 按 cfg 调用 core/ 中的实验代码：初始化（写入 init_dir），再逐轮运行，第 r 轮输出写入 round_dir(run_dir, r)"""
 
 
 def main():
@@ -97,7 +97,7 @@ def main():
     parser.add_argument("--multi-round", action="store_true")
     args = parser.parse_args()
     root = Path(args.dir).resolve()
-    for sub in ("configs", "settings", "assets", "runs", "temp_user", "temp_agent"):
+    for sub in ("core", "configs", "settings", "assets", "runs", "temp_user", "temp_agent"):
         (root / sub).mkdir(parents=True, exist_ok=True)
     template = root / "settings" / "default.yaml.template"
     if not template.exists():
@@ -105,6 +105,9 @@ def main():
     default = root / "settings" / "default.yaml"
     if not default.exists():
         shutil.copy2(template, default)
+    init = root / "core" / "__init__.py"
+    if not init.exists():
+        init.write_text('"""实验代码，run.py 只调用这里的代码。"""\n')
     for sub in ("assets", "configs"):
         if not any((root / sub).iterdir()):
             (root / sub / ".gitkeep").touch()

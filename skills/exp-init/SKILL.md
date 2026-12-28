@@ -10,8 +10,8 @@ description: 实验目录初始化。新建或改造一个跑实验的项目目�
 ```
 <项目>/
 ├── run.py        # python run.py <配置名>（必填），读取 settings/<配置名>.*
-├── *.py          # 实验本身的代码放项目根目录
-├── assets/       # 实验运行时读取或复制使用的文件与代码（初始规则文件、prompt 等），git 跟踪
+├── core/         # 实验过程中执行的代码，run.py 只调用这里的代码
+├── assets/       # 实验过程中只读取、不修改的文件（prompt、初始规则文件等），git 跟踪
 ├── configs/      # 不会变化的配置，git 跟踪
 ├── settings/     # 动态变化的实验配置，git 只跟踪 *.template
 │   ├── default.yaml.template
@@ -30,7 +30,7 @@ description: 实验目录初始化。新建或改造一个跑实验的项目目�
 
 配置默认使用 YAML 格式。`run.py` 必须接收配置名或路径，用 `yaml.safe_load` 读取后传给 `experiment(cfg, run_dir)`，因此初始化时一定生成 `settings/default.yaml.template` 及其副本 `settings/default.yaml`，`python run.py default` 可直接运行。
 
-`configs/` 放不会变化的配置，`settings/` 放动态变化的实验配置，两者只放参数配置；实验过程中要读取、复制或演化的文件（如初始规则代码、prompt）放 `assets/`，即使它们是代码也不放根目录。
+`configs/` 放不会变化的配置，`settings/` 放动态变化的实验配置，两者只放参数配置。实验过程中执行的代码放 `core/`，`run.py` 只调用 `core/` 中的代码。实验过程中只读取、不修改的文件（如 prompt、初始规则文件）放 `assets/`，即使它们是代码也不放 `core/`；需要在实验中演化的文件从 `assets/` 复制到 `runs/` 中再修改。
 
 `run.py` 运行前检查 git 工作区（含未跟踪文件）是否干净，有改动时报错退出，保证 `git_hash.txt` 对应实际代码。
 
@@ -44,6 +44,6 @@ description: 实验目录初始化。新建或改造一个跑实验的项目目�
    python <本 skill 目录>/scripts/init_exp.py <目标目录> [--multi-round]
    ```
 
-   脚本创建目录（含 `assets/`、`temp_user/`、`temp_agent/`）、`settings/default.yaml.template`、`settings/default.yaml`、`.gitignore`、`run.py`、`AGENTS.md`、`CLAUDE.md` 并 `git init`；已存在的 `run.py` 保留，`AGENTS.md` 追加说明段，`.gitignore` 补齐缺失行。
-4. 按项目实际内容补全 `default.yaml.template` 与 `settings/default.yaml`，实验间不变的配置写入 `configs/`，常用的动态实验配置在 `settings/` 写 `<名称>.yaml.template`；实验运行时使用的文件放入 `assets/`；在 `run.py` 的 `experiment(cfg, run_dir)` 中使用配置并接入根目录的实验代码；已有入口时改为从 `run.py` 调用。
+   脚本创建目录（含 `core/`、`assets/`、`temp_user/`、`temp_agent/`）、`settings/default.yaml.template`、`settings/default.yaml`、`.gitignore`、`run.py`、`AGENTS.md`、`CLAUDE.md` 并 `git init`；已存在的 `run.py` 保留，`AGENTS.md` 追加说明段，`.gitignore` 补齐缺失行。
+4. 按项目实际内容补全 `default.yaml.template` 与 `settings/default.yaml`，实验间不变的配置写入 `configs/`，常用的动态实验配置在 `settings/` 写 `<名称>.yaml.template`；实验代码放入 `core/`，只读文件放入 `assets/`；在 `run.py` 的 `experiment(cfg, run_dir)` 中使用配置并调用 `core/` 的代码；已有入口时改为从 `run.py` 调用。
 5. 完成初始 commit，使 `python run.py default` 可直接运行。
