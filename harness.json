@@ -1,11 +1,20 @@
 {
   "agents": [
     "codex",
-    "copilot"
+    "copilot",
+    "claude"
   ],
   "skill": [
     {
       "name": "copilot-api",
+      "source": "Charbddlie/everything-harness"
+    },
+    {
+      "name": "exp-init",
+      "source": "Charbddlie/everything-harness"
+    },
+    {
+      "name": "gsub-gpu",
       "source": "Charbddlie/everything-harness"
     },
     {
@@ -46,11 +55,17 @@
       { "type_name": "skill:harness-manage" },
       { "type_name": "skill:llmproxy" },
       { "type_name": "skill:server-perpare" },
-      { "type_name": "agents-md:formula-display" },
-      { "type_name": "agents-md:simple-dev" },
-      { "type_name": "agents-md:simple-doc" },
+      { "type_name": "skill:exp-init" },
       { "type_name": "agents-md:instruction" },
       { "type_name": "agents-md:server-perpare" }
+    ],
+    "style": [
+      { "type_name": "agents-md:simple-dev" },
+      { "type_name": "agents-md:formula-display" },
+      { "type_name": "agents-md:simple-doc" }
+    ],
+    "gpu": [
+      { "type_name": "skill:gsub-gpu" }
     ],
     "win": [
       { "type_name": "agents-md:win-dev" }

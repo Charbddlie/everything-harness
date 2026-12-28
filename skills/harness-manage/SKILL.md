@@ -31,7 +31,7 @@ description: 管理 eh 的本机同步范围与 harness 目标，以及 skill、
 
 ## 确认范围
 
-执行本机同步或清理前，从当前 session 的 skill 清单、实际 `SKILL.md` 路径和 agent 环境变量确定同步根目录。`.agents/skills`、`.codex/skills`、`.copilot/skills` 的所属根目录才是内容 home，源码仓库的 `skills` 不能作为安装位置的依据。
+执行本机同步或清理前，从当前 session 的 skill 清单、实际 `SKILL.md` 路径和 agent 环境变量确定同步根目录。`.agents/skills`、`.codex/skills`、`.copilot/skills`、`.claude/skills` 的所属根目录才是内容 home，源码仓库的 `skills` 不能作为安装位置的依据。
 
 - 根目录为用户主目录时可省略 `--home`；其他位置必须传入 `--home "<绝对目录>"`。
 - `--add`、`--del` 管理本机同步选择；内容、来源和规则定义由仓库的 `harness.json` 维护。
@@ -70,7 +70,7 @@ cmd /d /c "curl.exe -fsSL https://raw.githubusercontent.com/Charbddlie/everythin
 | `--add skill:NAME` | 将清单中的 skill 加入本机同步范围并同步 |
 | `--add agents-md:NAME` | 将清单中的片段加入本机同步范围并同步 |
 | `--add rule:NAME` | 恢复规则全部远程成员，保存显式启用状态并同步 |
-| `--add agent:NAME` | 启用 harness 并同步，如 `agent:codex`、`agent:copilot` |
+| `--add agent:NAME` | 启用 harness 并同步，如 `agent:codex`、`agent:copilot`、`agent:claude` |
 | `--del skill:NAME` / `--del agents-md:NAME` | 停止对应内容的同步，清理其本机安装 |
 | `--del rule:NAME` | 停用规则，清理该规则独有的已安装成员 |
 | `--del agent:NAME` | 停用 harness，清理该目标中的项目内容 |
@@ -99,13 +99,13 @@ node sync.mjs --add tool:gpu-holder --home ~/tools
 
 `harnesses.json` 以名称为键，`skill-dir` 指定 skill 目录，`agents-md` 指定指令文件，两个路径都相对 home。脚本通过名称读取对应定义；本地运行读取脚本旁边的 JSON，远程管道运行读取远程 main 定义。
 
-可选 `home-env` 指定 harness 根目录环境变量，对应默认 `skill-dir` 的父目录；`aliases` 兼容旧名称。当前提供 codex 和 copilot，copilot 兼容 github-copilot。新增 harness 时在 JSON 中定义路径，再用 `--add agent:NAME` 启用。
+可选 `home-env` 指定 harness 根目录环境变量，对应默认 `skill-dir` 的父目录；`aliases` 兼容旧名称。当前提供 codex、copilot 和 claude，copilot 兼容 github-copilot，claude 兼容 claude-code。新增 harness 时在 JSON 中定义路径，再用 `--add agent:NAME` 启用。
 
-Skill 正文安装到生效 agents 的 `<home>/.codex/skills/<name>`、`<home>/.copilot/skills/<name>`，用户主目录和自定义 home 使用相同布局。省略 `--home` 时尊重 `CODEX_HOME`、`COPILOT_HOME`。对应 skill 安装成功后清理旧 `.agents/skills` 副本，下载或安装失败时旧副本保留。
+Skill 正文安装到生效 agents 的 `<home>/.codex/skills/<name>`、`<home>/.copilot/skills/<name>`、`<home>/.claude/skills/<name>`，用户主目录和自定义 home 使用相同布局。省略 `--home` 时尊重 `CODEX_HOME`、`COPILOT_HOME`、`CLAUDE_CONFIG_DIR`。对应 skill 安装成功后清理旧 `.agents/skills` 副本，下载或安装失败时旧副本保留。
 
-指令片段始终按生效 agents 写入 `<home>/.codex/AGENTS.md`、`<home>/.copilot/copilot-instructions.md`。省略 home 时尊重 `CODEX_HOME`、`COPILOT_HOME`；显式 home 优先。保留 `<!-- eh:NAME:start -->` / `<!-- eh:NAME:end -->` 之外的正文。
+指令片段始终按生效 agents 写入 `<home>/.codex/AGENTS.md`、`<home>/.copilot/copilot-instructions.md`、`<home>/.claude/CLAUDE.md`。省略 home 时尊重 `CODEX_HOME`、`COPILOT_HOME`、`CLAUDE_CONFIG_DIR`；显式 home 优先。保留 `<!-- eh:NAME:start -->` / `<!-- eh:NAME:end -->` 之外的正文。
 
-Skill 每次同步完整覆盖，清理目标内的过时文件，保留清单外内容。`.eh-source.json` 保存来源，来源冲突时停止；无标记的同名目录按清单选中覆盖或删除，其他工具的锁文件保留。删除选中 skill 时检查当前 home 的 `.agents`、`.codex`、`.copilot` 及环境变量指定位置。片段清理覆盖这些目录及 home 根目录中的 `AGENTS.md`、`CLAUDE.md`、`copilot-instructions.md`，保留其他正文。
+Skill 每次同步完整覆盖，清理目标内的过时文件，保留 `scripts/key.env` 和清单外内容。`.eh-source.json` 保存来源，来源冲突时停止；无标记的同名目录按清单选中覆盖或删除，其他工具的锁文件保留。删除选中 skill 时检查当前 home 的 `.agents`、`.codex`、`.copilot`、`.claude` 及环境变量指定位置。片段清理覆盖这些目录及 home 根目录中的 `AGENTS.md`、`CLAUDE.md`、`copilot-instructions.md`，保留其他正文。
 
 ## 规则与检查
 
@@ -116,6 +116,8 @@ Skill 每次同步完整覆盖，清理目标内的过时文件，保留清单�
 | `auto` | 无额外条件 |
 | `win` | Windows |
 | `learn` | Windows 且已通过 `--add rule:learn` 显式启用 |
+| `style` | 已通过 `--add rule:style` 显式启用；文本风格类片段放在此规则，不自动加载 |
+| `gpu` | 已通过 `--add rule:gpu` 显式启用；GPU 集群相关 skill |
 
 普通同步先创建或更新本地配置、清理实际存在的过期 skill 和 sysprompt，再检测规则并统一下载所需来源。命中规则时检查并新增或更新其 skill 和 agents-md；最后清理仅属于未命中规则的已安装内容。多个规则共用的内容只要仍被命中规则需要就保留，规则外内容也保留。每个来源在单次执行中下载一次，各规则共用副本，指令片段从自有仓库副本读取，结束后统一清理。自有来源读取 main，第三方读取默认分支；第三方可使用仓库根目录或嵌套的 skill 目录，重复名称报错。
 
@@ -151,6 +153,6 @@ Linux / macOS：
 curl -fsSL https://raw.githubusercontent.com/Charbddlie/everything-harness/main/sync.mjs | node --input-type=module - --clean --home "$PWD" --dryrun
 ```
 
-`--clean` 读取清单后仅执行本机清理，`--home` 是额外目标，始终同时清理用户主目录。它删除两处 `.agents/skills`、`.codex/skills`、`.copilot/skills` 及用户 agent 环境变量指定位置中，远程活动项和删除项的所有同名 skill，不受来源标记或本机开关限制。
+`--clean` 读取清单后仅执行本机清理，`--home` 是额外目标，始终同时清理用户主目录。它删除两处 `.agents/skills`、`.codex/skills`、`.copilot/skills`、`.claude/skills` 及用户 agent 环境变量指定位置中，远程活动项和删除项的所有同名 skill，不受来源标记或本机开关限制。
 
 指令清理覆盖各根目录及上述三个子目录中的 `AGENTS.md`、`CLAUDE.md`、`copilot-instructions.md`，移除所有 eh 标记块，保留文件和其他正文。删除各清理根目录中的整个 `.everything-harness`，包括本机设置和旧配置；保留其他 skills、外部锁文件和远程清单。再次同步从远程默认设置初始化。删除失败会报告具体路径并返回非零，已完成操作保留。

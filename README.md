@@ -1,6 +1,6 @@
 # Everything Harness
 
-Everything Harness（eh）集中管理 Codex、Copilot 等编码助手的 skills 和常驻规则，并收集实用的简单工具。
+Everything Harness（eh）集中管理 Codex、Copilot、Claude Code 等编码助手的 skills 和常驻规则，并收集实用的简单工具。
 
 - `skills/`：通过 `sync.mjs` 安装和更新的 skills。
 - `agents-md/`：同步到各助手指令文件的规则片段。
@@ -14,7 +14,7 @@ Everything Harness（eh）集中管理 Codex、Copilot 等编码助手的 skills
 
 同步选择通过 `--add`、`--del` 管理，例如 `--add agent:copilot`、`--add rule:learn`、`--del skill:paper-read`。这些操作只调整本机同步和安装；内容及来源在仓库的 `harness.json` 中维护。详细参数见 [harness-manage](skills/harness-manage/SKILL.md)。
 
-Skill 安装到生效 agent 的 `.codex/skills`、`.copilot/skills`，所有 home 使用相同布局。省略 `--home` 时尊重 `CODEX_HOME`、`COPILOT_HOME`。对应 skill 安装成功后清理旧 `.agents/skills` 副本；清理操作覆盖三个目录及环境变量指定位置，保留清单外内容。
+Skill 安装到生效 agent 的 `.codex/skills`、`.copilot/skills`、`.claude/skills`，指令片段写入 `.codex/AGENTS.md`、`.copilot/copilot-instructions.md`、`.claude/CLAUDE.md`，所有 home 使用相同布局。省略 `--home` 时尊重 `CODEX_HOME`、`COPILOT_HOME`、`CLAUDE_CONFIG_DIR`。文本风格类片段（simple-dev、formula-display、simple-doc）属于 `style` 规则，GPU 集群 skill（gsub-gpu）属于 `gpu` 规则，分别通过 `--add rule:style`、`--add rule:gpu` 显式启用。同步保留 skill 内的 `scripts/key.env`。对应 skill 安装成功后清理旧 `.agents/skills` 副本；清理操作覆盖三个目录及环境变量指定位置，保留清单外内容。
 
 同步直接从 GitHub 获取 skill，在用户主目录 `~/temp` 准备源码，校验源码结构后覆盖目标目录。追加 `--dryrun` 则下载、校验并预览操作，保留正式安装与配置。临时内容删除失败会报告具体路径并继续；下载、结构校验及正式内容的写入或删除错误仍会中止对应操作。
 
@@ -70,8 +70,8 @@ curl -fsSL https://raw.githubusercontent.com/Charbddlie/everything-harness/main/
 
 `--clean` 读取清单后仅执行本机清理，始终处理用户主目录，`--home` 增加清理目录：
 
-- 删除各根目录下 `.agents/skills`、`.codex/skills`、`.copilot/skills` 中，远程清单活动项及 `deleted` 项的同名 skill，忽略来源标记和本机开关。
-- 检查各根目录本身及 `.agents`、`.codex`、`.copilot` 中的 `AGENTS.md`、`CLAUDE.md`、`copilot-instructions.md`，仅删除所有 eh 标记块，保留文件和其他正文。
+- 删除各根目录下 `.agents/skills`、`.codex/skills`、`.copilot/skills`、`.claude/skills` 中，远程清单活动项及 `deleted` 项的同名 skill，忽略来源标记和本机开关。
+- 检查各根目录本身及 `.agents`、`.codex`、`.copilot`、`.claude` 中的 `AGENTS.md`、`CLAUDE.md`、`copilot-instructions.md`，仅删除所有 eh 标记块，保留文件和其他正文。
 - 删除各清理根目录中的整个 `.everything-harness`，包括本机设置和旧配置文件；保留其他 skills、外部锁文件和远程清单。再次同步从远程默认设置初始化。
 
 `--dryrun` 只预览，不删除或写入。失败显示具体路径，已完成的清理不回滚。完整管理说明见 [harness-manage](skills/harness-manage/SKILL.md)。

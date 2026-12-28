@@ -18,7 +18,7 @@ type: skill | agents-md | rule | agent | tool
 --clean 清理本机项目内容及 .everything-harness 配置目录，始终处理用户主目录，--home 增加清理目标；--clean --dryrun 预览清理。
 --add 启用本机同步并立即同步；--del 停止本机同步并清理对应安装。
 tool 单独安装到 <home>/<name>，默认 ~/<name>；在安装目录执行 git pull 更新。
-agent:codex、agent:copilot 选择同步目标；内容和规则由远程 harness.json 定义。`;
+agent:codex、agent:copilot、agent:claude 选择同步目标；内容和规则由远程 harness.json 定义。`;
 
 function check(condition, message) { if (!condition) throw new Error(message); }
 
@@ -96,7 +96,7 @@ function ruleCallback(checks) {
     let passed = true;
     for (const name of checks) {
       const result = RULE_CHECKS[name](context);
-      const reason = name === 'windows' ? `需要 Windows，当前为 ${context.platform}` : '需要通过 --add rule:learn 显式启用';
+      const reason = name === 'windows' ? `需要 Windows，当前为 ${context.platform}` : `需要通过 --add rule:${context.rule} 显式启用`;
       if (!result) context.unmet?.push(reason);
       context.log(`检测 ${name}：${result ? '通过' : `未通过；${reason}`}`, { status: result ? '通过' : '未命中' });
       passed = result && passed;
@@ -109,6 +109,8 @@ export const RULE_CALLBACKS = new Map([
   ['auto', ruleCallback([])],
   ['win', ruleCallback(['windows'])],
   ['learn', ruleCallback(['windows', 'explicit'])],
+  ['style', ruleCallback(['explicit'])],
+  ['gpu', ruleCallback(['explicit'])],
 ]);
 
 function sourceName(source) {
@@ -659,6 +661,8 @@ export function copySkill(entry, source, target, log = createProgressLogger()) {
   try {
     cpSync(source, temporary, { recursive: true, filter: (path) => basename(path) !== '.git' });
     writeFileSync(join(temporary, SOURCE_FILE), JSON.stringify({ source: entry.source }) + '\n');
+    const keyFile = join('scripts', 'key.env');
+    if (existsSync(join(target, keyFile))) cpSync(join(target, keyFile), join(temporary, keyFile));
     if (entryExists(target)) renameSync(target, backup);
     try { renameSync(temporary, target); }
     catch (error) {
@@ -852,7 +856,7 @@ function executePlans(plans, options, agents, dependencies, parentLog) {
     if (error) throw error;
     if (grouped) {
       if (!entries.length) log(`rule:${rule}：${localOverride ? '本机覆盖后' : '规则'}成员为空，本次没有选中要安装或更新的内容。`);
-      const allowed = passed ?? RULE_CALLBACKS.get(rule)({ explicit: options.explicit !== false, platform: dependencies.platform ?? process.platform, log, unmet });
+      const allowed = passed ?? RULE_CALLBACKS.get(rule)({ rule, explicit: options.explicit !== false, platform: dependencies.platform ?? process.platform, log, unmet });
       if (!allowed) { log(`rule:${rule}：${unmet.join('；')}`, { status: '未命中' }); return false; }
     }
     if (!entries.length) continue;
@@ -889,7 +893,7 @@ function executePlans(plans, options, agents, dependencies, parentLog) {
 
 
 function makeContext(dependencies, log, agents, cleanup = false) {
-  if (!cleanup) check(agents.length > 0, '生效 agents 为空；请先用 --add agent:codex 或 --add agent:copilot 设置目标。');
+  if (!cleanup) check(agents.length > 0, '生效 agents 为空；请先用 --add agent:codex、agent:copilot 或 agent:claude 设置目标。');
   return { skillDirs: cleanup ? (dependencies.cleanupTargets ?? cleanupPaths(dependencies)).skills : agents.map((agent) => harnessPaths(agent, dependencies).skillDir),
     legacySkillsDir: join(dependencies.homeDir ?? homedir(), '.agents', 'skills'), log };
 }
@@ -990,7 +994,7 @@ export function sync(args, dependencies = {}) {
   const options = parseArgs(args);
   const log = dependencies.log ?? (options.help || options.mode === 'list' ? writeOutput : createProgressLogger());
   if (options.help) {
-    log(`用法：${USAGE}\n清单：远程 harness.json；本机 ~/.everything-harness/harness.json。\n规则 auto 无额外条件，win 要求 Windows，learn 要求 Windows 和本机显式启用。\n--list 显示清单和本机同步设置；--dryrun 预览并校验源码结构，保留正式安装与配置。`);
+    log(`用法：${USAGE}\n清单：远程 harness.json；本机 ~/.everything-harness/harness.json。\n规则 auto 无额外条件，win 要求 Windows，learn 要求 Windows 和本机显式启用，style、gpu 要求本机显式启用。\n--list 显示清单和本机同步设置；--dryrun 预览并校验源码结构，保留正式安装与配置。`);
     return;
   }
   const [major, minor] = process.versions.node.split('.').map(Number);
@@ -1048,7 +1052,7 @@ function syncCatalog(options, dependencies, log, catalog) {
     const plan = { rule: name, entries: contentEntries(manifest, members), unmet: [],
       localOverride: Object.hasOwn(local.settings['sync-rules'] ?? {}, name) };
     try {
-      plan.passed = RULE_CALLBACKS.get(name)({ explicit: local.settings['enabled-rules']?.includes(name) === true, platform: dependencies.platform ?? process.platform,
+      plan.passed = RULE_CALLBACKS.get(name)({ rule: name, explicit: local.settings['enabled-rules']?.includes(name) === true, platform: dependencies.platform ?? process.platform,
         log() {}, unmet: plan.unmet });
       if (plan.passed) checkSources(plan.entries.filter(({ type }) => type === 'skill'), context);
     } catch (error) { plan.error = error; }

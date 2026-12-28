@@ -9,5 +9,11 @@
     "agents-md": ".copilot/copilot-instructions.md",
     "home-env": "COPILOT_HOME",
     "aliases": ["github-copilot"]
+  },
+  "claude": {
+    "skill-dir": ".claude/skills",
+    "agents-md": ".claude/CLAUDE.md",
+    "home-env": "CLAUDE_CONFIG_DIR",
+    "aliases": ["claude-code"]
   }
 }
