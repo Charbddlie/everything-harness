@@ -133,11 +133,6 @@ def main():
         text = (text.rstrip("\n") + "\n\n" if text.strip() else "") + section
     agents.write_text(text)
 
-    claude = root / "CLAUDE.md"
-    claude_text = claude.read_text() if claude.exists() else ""
-    if "@AGENTS.md" not in claude_text:
-        claude.write_text("@AGENTS.md\n" + claude_text)
-
     if not (root / ".git").exists():
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     print(f"已初始化 {root}（{'多轮' if args.multi_round else '单轮'}）")
