@@ -33,6 +33,8 @@ description: 实验目录初始化。新建或改造一个跑实验的项目目�
 
 `run.py` 运行前检查 git 工作区（含未跟踪文件）是否干净，有改动时报错退出，保证 `git_hash.txt` 对应实际代码。
 
+实验中需要 Codex 或 Claude Code 自主完成某一步（分析记录、改写规则文件等）时，使用纯净、隔离、免审批的 harness，配置方式见 [references/clean-harness.md](references/clean-harness.md)。
+
 ## 流程
 
 1. 确定目标目录：用户给出的路径；已有项目则在原目录改造。
