@@ -12,6 +12,8 @@ AGENTS = """# 实验目录
 
 - `run.py`：实验入口，必须传入配置：`python run.py <配置名>` 读取 `settings/<配置名>.*`（也可传路径），如 `python run.py default`。运行前要求 git 工作区干净（含未跟踪文件），否则报错退出。
 - 配置默认使用 YAML 格式。
+- 实验本身的代码放项目根目录。
+- `assets/`：实验运行时读取或复制使用的文件与代码（如初始规则文件、prompt），git 正常跟踪。它们不是参数配置，不放 `configs/`。
 - `configs/`：配置模板，git 只跟踪 `*.template`，如 `default.yaml.template`。新实验从模板复制到 `settings/` 再修改。
 - `settings/`：实验的动态配置，git 只跟踪 `*.template`（常用实验配置的模板），实际运行的配置不跟踪。初始化时由 `configs/default.yaml.template` 生成 `default.yaml`。
 - `runs/`：实验记录，git 忽略。每次运行创建 `runs/{YYMMDDHHMMSS}_{配置名}/`，存放 `git_hash.txt`（代码版本）、配置副本和实验输出。
@@ -95,8 +97,10 @@ def main():
     parser.add_argument("--multi-round", action="store_true")
     args = parser.parse_args()
     root = Path(args.dir).resolve()
-    for sub in ("configs", "settings", "runs", "temp_user", "temp_agent"):
+    for sub in ("configs", "settings", "assets", "runs", "temp_user", "temp_agent"):
         (root / sub).mkdir(parents=True, exist_ok=True)
+    if not any((root / "assets").iterdir()):
+        (root / "assets" / ".gitkeep").touch()
     template = root / "configs" / "default.yaml.template"
     if not template.exists():
         template.write_text(DEFAULT_YAML)

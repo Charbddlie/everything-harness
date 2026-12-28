@@ -10,6 +10,8 @@ description: 实验目录初始化。新建或改造一个跑实验的项目目�
 ```
 <项目>/
 ├── run.py        # python run.py <配置名>（必填），读取 settings/<配置名>.*
+├── *.py          # 实验本身的代码放项目根目录
+├── assets/       # 实验运行时读取或复制使用的文件与代码（初始规则文件、prompt 等），git 跟踪
 ├── configs/      # 配置模板，git 只跟踪 *.template
 │   └── default.yaml.template
 ├── settings/     # 实验的动态配置，git 只跟踪 *.template
@@ -28,6 +30,8 @@ description: 实验目录初始化。新建或改造一个跑实验的项目目�
 
 配置默认使用 YAML 格式。`run.py` 必须接收配置名或路径，用 `yaml.safe_load` 读取后传给 `experiment(cfg, run_dir)`，因此初始化时一定生成 `configs/default.yaml.template` 及其副本 `settings/default.yaml`，`python run.py default` 可直接运行。
 
+`configs/`、`settings/` 只放参数配置；实验过程中要读取、复制或演化的文件（如初始规则代码、prompt）放 `assets/`，即使它们是代码也不放根目录。
+
 `run.py` 运行前检查 git 工作区（含未跟踪文件）是否干净，有改动时报错退出，保证 `git_hash.txt` 对应实际代码。
 
 ## 流程
@@ -40,6 +44,6 @@ description: 实验目录初始化。新建或改造一个跑实验的项目目�
    python <本 skill 目录>/scripts/init_exp.py <目标目录> [--multi-round]
    ```
 
-   脚本创建目录（含 `temp_user/`、`temp_agent/`）、`configs/default.yaml.template`、`settings/default.yaml`、`.gitignore`、`run.py`、`AGENTS.md`、`CLAUDE.md` 并 `git init`；已存在的 `run.py` 保留，`AGENTS.md` 追加说明段，`.gitignore` 补齐缺失行。
-4. 按项目实际内容补全 `default.yaml.template` 与 `settings/default.yaml`，需要更多配置时在 `configs/`、`settings/` 写 `<名称>.yaml.template`；在 `run.py` 的 `experiment(cfg, run_dir)` 中使用配置并接入实验代码；已有入口时改为从 `run.py` 调用。
+   脚本创建目录（含 `assets/`、`temp_user/`、`temp_agent/`）、`configs/default.yaml.template`、`settings/default.yaml`、`.gitignore`、`run.py`、`AGENTS.md`、`CLAUDE.md` 并 `git init`；已存在的 `run.py` 保留，`AGENTS.md` 追加说明段，`.gitignore` 补齐缺失行。
+4. 按项目实际内容补全 `default.yaml.template` 与 `settings/default.yaml`，需要更多配置时在 `configs/`、`settings/` 写 `<名称>.yaml.template`；实验运行时使用的文件放入 `assets/`；在 `run.py` 的 `experiment(cfg, run_dir)` 中使用配置并接入根目录的实验代码；已有入口时改为从 `run.py` 调用。
 5. 完成初始 commit，使 `python run.py default` 可直接运行。
