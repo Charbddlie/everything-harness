@@ -3,7 +3,7 @@ import argparse
 import subprocess
 from pathlib import Path
 
-GITIGNORE = ["runs/", "__pycache__/"] + [f"{n}{d}/{p}" for d in ("configs", "settings") for n, p in (("", "*"), ("!", "*.template"), ("!", ".gitkeep"))]
+GITIGNORE = ["runs/", "temp_user/", "temp_agent/", "__pycache__/"] + [f"{n}{d}/{p}" for d in ("configs", "settings") for n, p in (("", "*"), ("!", "*.template"), ("!", ".gitkeep"))]
 
 AGENTS_START, AGENTS_END = "<!-- exp-init:start -->", "<!-- exp-init:end -->"
 
@@ -13,6 +13,8 @@ AGENTS = """# 实验目录
 - `configs/`：配置模板，git 只跟踪 `*.template`。新实验从模板复制到 `settings/` 再修改。
 - `settings/`：实验的动态配置，git 只跟踪 `*.template`（常用实验配置的模板），实际运行的配置不跟踪。
 - `runs/`：实验记录，git 忽略。每次运行创建 `runs/{YYMMDDHHMMSS}_{配置名}/`，存放 `git_hash.txt`（代码版本）、配置副本和实验输出。
+- `temp_agent/`：agent 的临时工作区，git 忽略。临时网页、给用户看的临时素材等都放这里。
+- `temp_user/`：用户的素材文件和稳定但不提交的代码，git 忽略。agent 只读，仅在用户要求时修改其中文件。
 """
 
 AGENTS_MULTI = "- 多轮实验：运行目录内 `init/` 存初始化记录，`r0/`、`r1/`… 按轮次存记录，由 `round_dir()` 创建。\n"
@@ -86,7 +88,7 @@ def main():
     parser.add_argument("--multi-round", action="store_true")
     args = parser.parse_args()
     root = Path(args.dir).resolve()
-    for sub in ("configs", "settings", "runs"):
+    for sub in ("configs", "settings", "runs", "temp_user", "temp_agent"):
         (root / sub).mkdir(parents=True, exist_ok=True)
     for sub in ("configs", "settings"):
         if not any((root / sub).glob("*.template")):
