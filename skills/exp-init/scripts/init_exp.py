@@ -48,7 +48,7 @@ def find_setting(arg):
     path = Path(arg)
     if path.is_file():
         return path
-    matches = [p for p in (ROOT / "settings").glob(f"{arg}*") if p.is_file() and p.name.split(".")[0] == arg]
+    matches = [p for p in (ROOT / "settings").glob(f"{arg}*") if p.is_file() and p.name.split(".")[0] == arg and p.suffix != ".template"]
     if len(matches) != 1:
         sys.exit(f"settings/ 中找到 {len(matches)} 个名为 {arg} 的配置")
     return matches[0]
