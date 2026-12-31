@@ -9,6 +9,10 @@ description: 引导用户完成 Zotero 与 Codex、GitHub Copilot CLI、Claude C
 
 **核心原则：先探测，再动手。** 每一步都可能已经做过了。不要让用户重复操作已完成的步骤——先跑第 0 步，再按缺什么补什么。GUI 步骤无法自动化，必须让用户手动点；其余全部由你代劳。
 
+**顺序不能乱：先定附件目录，再首次同步。** 链接附件基准目录（LABD）要在本地文库还空着时一次设对。库里有条目后再改它，Zotero 会把 `attachments:` 相对路径全部改写成指向旧目录的绝对路径，还会同步到云端，影响所有电脑。
+
+执行顺序：第 0 步探测 → 判断全新文库还是恢复已有文库（见「换新电脑：恢复已有文库」）→ 第 1 步装 ZotMoov → 第 2 步设目录 → 登录、关附件同步、首次同步 → 第 3～7 步。
+
 ## 第 0 步：探测现状
 
 一次性跑完，再决定后面做什么：
@@ -53,7 +57,7 @@ curl -s -m 8 -o /dev/null -w "local API: %{http_code}\n" "http://localhost:23119
 | `layout.spellcheckDefault` | 笔记编辑器拼写检查。缺失 = 默认 `1`（开着），见下节 |
 | `zotmoov@wileyy.com.xpi` 在 extensions 里 | 插件已安装 |
 
-**注意**：`prefs.js` 只在 Zotero 退出时落盘，可能滞后于界面上的实际设置。读数与用户描述冲突时，以 `curl` 实测为准。**绝不要在 Zotero 运行时写 `prefs.js`**——会被覆盖，且可能损坏配置。pref 改动默认全部走 GUI，唯一例外是下面这节（且必须先确认进程已退出）。
+**注意**：`prefs.js` 可能滞后于界面上的实际设置，并且**只记录改过的值**：某项缺失表示它是默认值，不表示关闭。例如 `sync.storage.enabled` 缺失 = 附件文件同步**开着**，`sync.autoSync` 缺失 = 自动同步开着。读数与用户描述冲突时，以 `curl` 实测为准。**绝不要在 Zotero 运行时写 `prefs.js`**——会被覆盖，且可能损坏配置。pref 改动默认全部走 GUI，唯一例外是下面这节（且必须先确认进程已退出）。
 
 ## 顺手做：关掉笔记编辑器的拼写检查
 
@@ -79,19 +83,44 @@ mv "$P/prefs.js.tmp" "$P/prefs.js"
 
 **Zotero 正开着的话别硬写**，让用户自己点，四步：设置 → 高级 → 配置编辑器 → 搜 `layout.spellcheckDefault` 改成 `0`，然后重启 Zotero。
 
+## 换新电脑：恢复已有文库
+
+本地条目为 0、或没有 `extensions.zotero.sync.server.username` 时，**先问用户以前是否用过 Zotero**，不要默认是新用户，也不要直接推荐一个新的空目录。用过就按下面的顺序恢复：
+
+1. **先要 API key**（第 4 步 Web），只读查询云端条目数和附件。`linkMode` 为 `linked_file` 且 `path` 以 `attachments:` 开头，说明旧电脑用过 LABD，PDF 在用户自己的目录里，Zotero 同步不会带回来。
+2. **找到原来的附件目录**：查 OneDrive/Dropbox 等云盘（如 `~/OneDrive/附件/Zotero`），用云端 `path` 里的相对路径与目录内文件逐一比对。对得上的目录就是要用的目录；找不到就问用户，先别设目录。
+3. **本地文库还空着时**，把 LABD 和 ZotMoov 的 `dst_dir` 都设成这个目录（第 1、2 步）。
+4. **登录账号**，在首次同步前关掉「同步我的文库中的附件文件」，保持自动同步开启（paper 脚本要靠它把新条目带到桌面端）。Zotero 11 在 **设置 → 账户**，旧版在 **设置 → 同步**。用户说找不到选项时以其界面为准，改完用 `prefs.js` 核对 `sync.storage.enabled` 为 `false`。「同步全文内容」只是搜索索引，与附件文件无关。
+5. 点主窗口右上角循环箭头同步，然后核对：
+   - 本地与云端的条目 key 一致；分类数不同时，先看云端多出的是否带 `deleted`。
+   - 每个 `linked_file` 的路径仍是 `attachments:`，且文件存在。
+   - `imported_url` / `imported_file` 附件的文件若不在本机，列给用户，由其决定重新下载或从旧电脑拷贝。
+
+云盘文件可能只是在线占位，打开时才下载；需要离线使用时，让用户对目录选「始终保留在此设备上」。
+
+### LABD 已经改错：附件路径变成绝对路径
+
+症状：改过 LABD 后附件全部打不开，`path` 从 `attachments:xxx.pdf` 变成 `C:\...\旧目录\xxx.pdf`。文件没丢，是路径被改写了。
+
+1. 让用户先别在其他电脑上同步；确认 LABD 和 `dst_dir` 现在都指向正确目录，之后不再改动。
+2. 只读检查：受影响附件的 `path` 都以同一个旧目录开头，去掉前缀后的文件在正确目录里都存在。有例外就停下来报告。
+3. 说明影响范围，**取得用户同意后**再写云端。先把这些附件的完整 JSON 备份到本机。
+4. 用 Web API `POST /users/<ID>/items` 分批提交（每批最多 50 条），每条带 `key`、`version` 和 `path: "attachments:<相对路径>"`，检查返回的 `failed`。
+5. 等桌面端同步，再请求本地 API `items/<key>/file`，确认每个附件都指向真实存在的文件。
+
 ## 第 1 步：ZotMoov（若 `dst_dir` 缺失）
 
 ZotMoov 把附件从 `storage/ABCD1234/xxx.pdf` 搬到 `<你的目录>/Cao 等 - 2026 - Qwen3-Coder Technical Report.pdf`，并在 Zotero 里改成链接。这样 agent 可以按作者、年份和标题定位 PDF。
 
 告诉用户手动做（这几步没法自动化）：
 
-1. 到 [releases 页](https://github.com/wileyyugioh/zotmoov/releases/latest) 下载 `.xpi`（Firefox 用户需右键「链接另存为」，否则会被当成浏览器扩展装掉）
+1. 到 [releases 页](https://github.com/wileyyugioh/zotmoov/releases/latest) 下载 `.xpi`（Firefox 用户需右键「链接另存为」，否则会被当成浏览器扩展装掉）。也可以由你代为下载、按 release 页的 sha256 校验后，把文件路径给用户
 2. Zotero → **工具 → 插件** → 右上齿轮 → **Install Plugin From File** → 选那个 `.xpi`
 3. 重启 Zotero
 
 **装之前提醒用户**：先备份一下库。ZotMoov 是真的在移动文件。
 
-要求 Zotero 7。
+要求 Zotero 7 及以上，且不超过 `.xpi` 内 `manifest.json` 的 `strict_max_version`。
 
 ## 第 2 步：设目录
 
@@ -99,7 +128,7 @@ Zotero → **编辑 → 设置 → ZotMoov**：
 
 | 设置项 | 建议值 | 理由 |
 |---|---|---|
-| Directory to Move Files To | 一个专用目录 | 别和其他程序共用，ZotMoov 会删空目录 |
+| Directory to Move Files To | 恢复已有文库用**原来的附件目录**；全新文库用一个专用目录 | 别和其他程序共用，ZotMoov 会删空目录 |
 | File Behavior | **Move**（默认） | Copy 只是备份，Zotero 不追踪 |
 | Automatically Move/Copy Files When Added | 勾上 | 否则新加的文献还得手动搬 |
 | Automatically Move to Subdirectory | 看用户偏好 | `{%c}` 按分类建子目录；想要扁平结构就别勾 |
@@ -109,10 +138,12 @@ Zotero → **编辑 → 设置 → ZotMoov**：
 
 这一步容易被跳过，但很关键：LABD 让 Zotero 用相对路径存链接，换机器/换盘符不会全部失效。
 
+**设之前先确认目录是最终目录。** 文库里已有链接附件时不要让用户直接改 LABD，否则路径会被改写成绝对路径；确实要换目录时，先说明后果并备份，改完立即检查 `path`，出错按「LABD 已经改错」处理。
+
 两个坑要主动说：
 
 - **群组库不支持链接附件**，所以 Move 只对个人库生效（Copy 不受限）。
-- 目录若放在 OneDrive/Dropbox 里，去 **设置 → 同步** 关掉 **「同步我的文库中的附件文件」**，否则云盘和 Zotero 会打架，产生冲突副本。
+- 目录若放在 OneDrive/Dropbox 里，去 **设置 → 账户**（旧版为 **设置 → 同步**）关掉 **「同步我的文库中的附件文件」**，否则云盘和 Zotero 会打架，产生冲突副本。
 
 配好后让用户全选文库 → 右键 → **ZotMoov** 批量搬一次存量附件。
 
@@ -127,7 +158,7 @@ ls "<用户的目录>" | head -5; ls "<用户的目录>" | wc -l
 **必须建独立环境。** 装进 base 会把 `starlette` 升到 1.x，直接干掉 `fastapi`（要求 `<0.50`）和 `gradio`（要求 `<1.0`）。这个已经踩过一次。
 
 ```bash
-CONDA=/c/Users/$USERNAME/miniconda3
+CONDA=/c/Users/$USERNAME/miniconda3   # 先确认存在；~/.conda/environments.txt 可能是失效记录
 
 # 建环境。--override-channels 是必须的：用户 .condarc 里的 tuna msys2/pro/free
 # 频道已 404，不覆盖会卡在 "Collecting package metadata ... failed"
@@ -138,6 +169,14 @@ $CONDA/Scripts/conda.exe create -n zotero-mcp python=3.13 -y \
 $CONDA/envs/zotero-mcp/python.exe -m pip install zotero-mcp-server
 
 $CONDA/envs/zotero-mcp/Scripts/zotero-mcp.exe version
+```
+
+**本机没有 conda 时**，用现有 Python（≥3.10）建 venv，隔离效果相同，不必为此安装 Miniconda：
+
+```bash
+python -m venv ~/.venvs/zotero-mcp
+~/.venvs/zotero-mcp/Scripts/python.exe -m pip install zotero-mcp-server
+~/.venvs/zotero-mcp/Scripts/zotero-mcp.exe version
 ```
 
 可选：`pip install "zotero-mcp-server[semantic]"` 再跑 `zotero-mcp update-db` 建语义检索索引；`zotero-mcp install-skill` 装 CLI 包装器，把每次请求的 schema 开销从 ~13k token 降到 ~98。
@@ -176,14 +215,14 @@ curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:23119/api/users/0/ite
 让用户去 [zotero.org/settings/keys](https://www.zotero.org/settings/keys) 建 key。**library ID 不用让用户去翻**，用 key 直接查：
 
 ```bash
-curl -s "https://api.zotero.org/keys/<KEY>"   # 返回里的 userID 就是 library ID
+curl -s -H "Zotero-API-Key: <KEY>" "https://api.zotero.org/keys/current"   # 返回里的 userID 就是 library ID
 ```
 
 顺便看返回里 `access.user.write` 是不是 `true`——不是的话写操作会失败，得回去重建 key。
 
 ## 第 5 步：注册 MCP
 
-为第 0 步识别的当前 harness 注册。通过 `conda info --base` 和 `conda env list` 找到实际环境，使用 `zotero-mcp` 可执行文件的绝对路径。以下是 PowerShell 命令：
+为第 0 步识别的当前 harness 注册。通过 `conda info --base` 和 `conda env list`（或第 3 步的 venv 路径）找到实际环境，使用 `zotero-mcp` 可执行文件的绝对路径。以下是 PowerShell 命令：
 
 ```powershell
 $McpExe = '<zotero-mcp 环境>\Scripts\zotero-mcp.exe'
@@ -248,7 +287,7 @@ ZOTERO_LIBRARY_ID=<对应的 userID>
 
 按当前 harness 检查：Codex 使用 `codex mcp list` 和会话内 `/mcp`；Copilot 使用 `/mcp`；Claude 使用 `claude mcp list`。直接修改配置或通过外部 CLI 注册后，新开该客户端会话加载；Copilot 会话内 `/mcp add` 保存后立即生效。
 
-列表中出现服务只说明配置存在。还要确认 MCP 已连接并执行一次真实的 Zotero 检索；空文库可用成功的空结果验收。API 可独立检查：
+列表中出现服务只说明配置存在。还要确认 MCP 已连接并执行一次真实的 Zotero 检索。**Zotero 没运行时 MCP 检索也会返回空结果而不报错**，所以先确认本地 API 返回 200；文库有条目时，要用一篇已知论文的标题检索并命中，只有确认为空的文库才能用空结果验收。恢复已有文库时，还要完成「换新电脑」第 5 条的核对。API 可独立检查：
 
 ```bash
 # 本地
@@ -272,6 +311,9 @@ curl -s -H "Zotero-API-Key: <KEY>" "https://api.zotero.org/users/<ID>/items/top?
 |---|---|
 | local API 403 | 高级设置里的「允许其他应用通信」没勾 |
 | local API 000 / 连接被拒 | Zotero 没运行 |
+| 改了基准目录后附件全打不开 | 路径被改写成绝对路径，见「LABD 已经改错」 |
+| 条目都在，但链接附件全缺 | LABD 没指向原来的附件目录；动手前先看 `path` 是相对还是绝对 |
+| 检索总是空结果 | Zotero 没运行，或还没登录同步、本地文库为空 |
 | MCP 显示 Failed | exe 路径写错，或写成了不在 PATH 的裸命令 |
 | 能搜到条目但读不了 PDF | 附件还在 `storage/` 里没被 ZotMoov 搬走，或 LABD 没设 |
 | 写操作报权限错 | 在用本地 API（只读），或 key 没有 write 权限 |

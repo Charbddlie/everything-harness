@@ -29,6 +29,7 @@ imported_file 状态。此时按 dataDir\\storage\\<KEY>\\<filename> 拼出来�
 """
 
 import argparse
+import configparser
 import json
 import os
 import re
@@ -45,9 +46,23 @@ for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8")
 
-PREFS = os.path.expandvars(
-    r"%APPDATA%\Zotero\Zotero\Profiles\rmgu60eo.default\prefs.js"
-)
+def find_prefs():
+    """从 profiles.ini 找默认 profile 的 prefs.js；profile 目录名每台电脑都不同。"""
+    root = os.path.expandvars(r"%APPDATA%\Zotero\Zotero")
+    ini = configparser.ConfigParser(interpolation=None)
+    ini.read(os.path.join(root, "profiles.ini"), encoding="utf-8-sig")
+    profiles = [ini[s] for s in ini.sections()
+                if s.startswith("Profile") and ini[s].get("Path")]
+    profiles.sort(key=lambda p: p.get("Default") != "1")
+    if not profiles:
+        return os.path.join(root, "profiles.ini")
+    path = os.path.normpath(profiles[0]["Path"])
+    if profiles[0].get("IsRelative", "1") == "1":
+        path = os.path.join(root, path)
+    return os.path.join(path, "prefs.js")
+
+
+PREFS = find_prefs()
 KEY_ENV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "key.env")
 API = "https://api.zotero.org"
 LOCAL_API = "http://127.0.0.1:23119/api/users/0"

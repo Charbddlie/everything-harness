@@ -9,7 +9,7 @@ description: 把论文存进 Zotero —— 抓元数据、下 PDF、建成 ZotMo
 一条命令搞定：**元数据 → PDF → LABD → linked_file 附件**。
 
 ```bash
-"C:/Users/ShuttleMan/miniconda3/python.exe" \
+python \
   ~/.${harness}/skills/paper-add/scripts/zotero_add.py <来源> [--collection 分类] [--tag 标签]
 ```
 
@@ -23,7 +23,7 @@ description: 把论文存进 Zotero —— 抓元数据、下 PDF、建成 ZotMo
 | 键名 | 用途与获取方式 |
 |---|---|
 | `ZOTERO_API_KEY` | Zotero 个人库读写密钥；向用户询问，可在 [Zotero keys](https://www.zotero.org/settings/keys) 创建 |
-| `ZOTERO_LIBRARY_ID` | 个人库 ID；取得 API key 后，自动查询 `GET https://api.zotero.org/keys/<KEY>` 的 `userID` |
+| `ZOTERO_LIBRARY_ID` | 个人库 ID；取得 API key 后，自动查询 `GET https://api.zotero.org/keys/current` 的 `userID` |
 
 脚本缺少配置时会报出缺失键名和 `key.env` 路径，并以非零状态退出。按缺失项补齐：可自动取得的值由 agent 获取，外部服务密钥向用户询问。将结果按键写入 `scripts\key.env`，保留其他配置与注释，再重试原命令；只向用户报告状态和路径。其他错误按原始原因处理。
 
@@ -55,7 +55,7 @@ paper-read 的 `zotero_link.py add <pdf> --parent <key>` 挂上去。
 | `--force` | 库里已有同一篇也照样新建 |
 | `--json` | stdout 输出 JSON（含 itemKey / attachmentKey / path） |
 
-现有分类：`autoEvolve` `hallu` `agent` `LLM` `harness` `TechReport` `其他` `归档`（下有若干子类）。
+分类以文库实际内容为准（名字不认识时脚本会列出全部现有分类）。
 不确定放哪就问用户，别自己塞进「其他」。
 
 ## 行为细节
@@ -77,7 +77,7 @@ paper-read 的 `zotero_link.py add <pdf> --parent <key>` 挂上去。
 
 ```bash
 for id in 2608.27287 2605.10906 2505.24298; do
-  "C:/Users/ShuttleMan/miniconda3/python.exe" \
+  python \
     ~/.${harness}/skills/paper-add/scripts/zotero_add.py "$id" --collection autoEvolve
 done
 ```
@@ -96,7 +96,7 @@ done
 | 附件 `linkMode` 不是 `linked_file` | 脚本会直接报错。说明有人绕过脚本用了 MCP 上传，按上面那条硬约束处理 |
 
 配置真值（LABD、dataDir）在
-`C:\Users\ShuttleMan\AppData\Roaming\Zotero\Zotero\Profiles\rmgu60eo.default\prefs.js`，
+`%APPDATA%\Zotero\Zotero\Profiles\<默认 profile>\prefs.js`（脚本按 `profiles.ini` 自动定位），
 脚本每次运行都从这里读。运行 **zotero-init** 会自动为当前 harness 实际使用的 paper skill 创建或更新 `scripts\key.env`，同步覆盖后可重新运行恢复。
 两处都不要在别处写死。
 

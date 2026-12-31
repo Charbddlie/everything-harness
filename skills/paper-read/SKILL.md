@@ -19,11 +19,11 @@ description: 定位或下载论文 PDF、用 MinerU 解析为 Markdown、按类�
 | 链接附件基准目录（LABD） | `C:\Users\ShuttleMan\OneDrive\附件\Zotero` |
 | MCP 模式 | web（`ZOTERO_LOCAL=false`），userID 15719290 |
 | Zotero 桌面端本地 API | `http://127.0.0.1:23119/api/users/0`（只读，用来确认同步） |
-| Python | `C:\Users\ShuttleMan\miniconda3\python.exe` |
+| Python | `python`（conda base 或系统 Python 均可） |
 | MinerU 缓存根目录 | `~/.mineru/` |
 
 LABD 与 ZotMoov `dst_dir` 同值。配置真值在
-`C:\Users\ShuttleMan\AppData\Roaming\Zotero\Zotero\Profiles\rmgu60eo.default\prefs.js`
+`%APPDATA%\Zotero\Zotero\Profiles\<默认 profile>\prefs.js`（脚本按 `profiles.ini` 自动定位）
 （`baseAttachmentPath` / `zotmoov.dst_dir` / `dataDir` / `sync.storage.enabled`），
 脚本每次运行都从这里读，不要在别处写死路径。
 
@@ -80,7 +80,7 @@ zotero_get_item_children(item_key=["N9YDDF9V", "P9R4WBVQ"])
 **一条命令，不要自己拼路径**：
 
 ```bash
-"C:/Users/ShuttleMan/miniconda3/python.exe" \
+python \
   ~/.${harness}/skills/paper-read/scripts/zotero_link.py resolve <条目key或附件key>
 ```
 
@@ -104,7 +104,7 @@ HTML / EPUB 附件也能 resolve，但跳过第 4 步，直接用 `Read` 读。
 LABD 里的绝对路径，拿去解析：
 
 ```bash
-"C:/Users/ShuttleMan/miniconda3/python.exe" \
+python \
   ~/.${harness}/skills/paper-add/scripts/zotero_add.py 2505.24298 --collection autoEvolve
 ```
 
@@ -117,7 +117,7 @@ ISBN / BibTeX / 网页这类 `zotero_add.py` 不认的情况下才用它，且�
 脚本自带缓存判断：解析过就秒回，没解析过调 MinerU（单篇约 1–3 分钟）。
 
 ```bash
-"C:/Users/ShuttleMan/miniconda3/python.exe" \
+python \
   ~/.${harness}/skills/paper-read/scripts/mineru_parse.py "<PDF 绝对路径>"
 ```
 
