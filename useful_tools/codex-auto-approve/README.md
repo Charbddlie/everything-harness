@@ -15,6 +15,8 @@ source commands.sh
 
 直接运行 `codex`。`caa` 开启或关闭 `caa-approver` tmux 会话中的审批服务。服务通过本机 Unix socket 阻塞等待 hook 事件，开启时自动审批所有会话，关闭时由 Codex 正常展示审批请求。
 
+Claude Code 使用同一服务：在 `~/.claude/settings.json` 的 `hooks.PermissionRequest` 中配置命令 `python3 <工具目录>/service.py hook`，并在 `permissions` 中设置 `"defaultMode": "manual"` 和 `"disableAutoMode": "disable"`。auto mode 的安全检查不可用时，其弹窗不触发 hook；禁用后所有审批都经过 hook。设置对新启动和恢复的会话生效。
+
 `switch.sh on` 将本工具的 hook 加入 `${CODEX_HOME:-~/.codex}/hooks.json`，通过 Codex 的配置接口信任该 hook，并保留其他配置。hook 在会话启动时加载。
 
 在工具目录执行 `bash switch.sh off` 停用助手，`on` 重新启用。本机启用状态保存在同目录的 `enabled`，服务 socket 保存在 `.runtime/`，均由 Git 忽略。
